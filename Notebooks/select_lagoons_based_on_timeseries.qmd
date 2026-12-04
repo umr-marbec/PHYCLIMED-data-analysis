@@ -1,0 +1,116 @@
+---
+title: Select the lagoons with sufficient timeseries data
+author: Lucien Bastin
+date: today
+---
+
+# Libraries and data
+
+## Libraries
+
+```{r}
+library(conflicted)
+library(dplyr)
+library(ggh4x)
+library(ggplot2)
+library(here)
+library(lubridate)
+```
+
+```{r}
+#| warning: true
+
+conflicted::conflict_scout()
+```
+
+```{r}
+conflicted::conflicts_prefer(dplyr::filter())
+```
+
+## Data
+
+```{r}
+rsl_timeseries <- read.csv(
+  here("Data/Obtained/hydrology_and_phytoplankton.csv"),
+  na.strings = ""
+)
+```
+
+# Sampling scheme
+
+```{r}
+sampling_times <- rsl_timeseries |>
+  mutate(year = year(as.Date(DATE))) |>
+  group_by(MASSE_EAU_DCE, LIEU_LIBELLE, year) |>
+  summarise()
+```
+
+There are `{r} length(unique(sampling_times$LIEU_LIBELLE))` different sampling points in the RSL dataset, with the oldest sample in `{r} min(sampling_times$year)`.
+
+## Number of sampling years for each station
+
+```{r}
+sampling_times |>
+  group_by(LIEU_LIBELLE) |>
+  count() |>
+  ggplot() +
+  geom_histogram(aes(x = n), binwidth = 0.5) +
+  labs(x = "Number of years sampled", y = "Number of stations") +
+  theme_light()
+```
+
+Let's look only at the stations that were sampled on more than 10 different years.
+
+```{r}
+stations_more_than_ten_years <- sampling_times |>
+  group_by(LIEU_LIBELLE) |>
+  count() |>
+  filter(n > 10) |>
+  pull(LIEU_LIBELLE)
+```
+
+```{r}
+stations_more_than_ten_years
+```
+
+## Sampling scheme for stations with more than 10 sampling years
+
+Some of the timeseries are not sampled every year. Let's go over each WFD water mass (mostly equivalent to lagoons), to see if there is at least one time series with continuous sampling.
+
+```{r}
+n_stations_per_lagoon <- sampling_times |>
+  filter(LIEU_LIBELLE %in% stations_more_than_ten_years) |>
+  group_by(MASSE_EAU_DCE) |>
+  count() |>
+  pull(n)
+```
+
+```{r}
+#| fig-width: 15
+#| fig-height: 12
+
+sampling_times |>
+  filter(LIEU_LIBELLE %in% stations_more_than_ten_years) |>
+  ggplot(aes(x = year, y = LIEU_LIBELLE)) +
+  geom_point() +
+  facet_wrap(
+    vars(MASSE_EAU_DCE),
+    scales = "free_y",
+    ncol = 1,
+    strip.position = "right"
+  ) +
+  force_panelsizes(rows = n_stations_per_lagoon) +
+  theme_bw() +
+  theme(
+    strip.text.y = element_text(size = 12, angle = 0),
+    strip.placement = "outside"
+  )
+```
+
+# Session info
+
+```{r}
+sessionInfo()
+```
+
+Document rendered using Quarto version {{< version >}}.
