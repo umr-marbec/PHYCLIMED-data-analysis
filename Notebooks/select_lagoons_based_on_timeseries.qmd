@@ -30,13 +30,26 @@ conflicted::conflicts_prefer(dplyr::filter())
 ## Data
 
 ```{r}
-rsl_timeseries <- read.csv(
-  here("Data/Obtained/hydrology_and_phytoplankton.csv"),
+phytoplankton_timeseries <- read.csv(
+  here("Data/Obtained/RSL_phyto.csv"),
+  na.strings = ""
+)
+
+hydrology_timeseries <- read.csv(
+  here("Data/Obtained/RSL_hydro.csv"),
   na.strings = ""
 )
 ```
 
 # Sampling scheme
+
+For now we can merge phytoplankton and hydrology.
+
+```{r}
+rsl_timeseries <- phytoplankton_timeseries |>
+  mutate(RESULTAT = as.character(RESULTAT)) |>
+  bind_rows(hydrology_timeseries)
+```
 
 ```{r}
 sampling_times <- rsl_timeseries |>
