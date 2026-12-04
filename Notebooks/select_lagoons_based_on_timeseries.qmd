@@ -48,12 +48,12 @@ For now we can merge phytoplankton and hydrology.
 ```{r}
 rsl_timeseries <- phytoplankton_timeseries |>
   mutate(RESULTAT = as.character(RESULTAT)) |>
-  bind_rows(hydrology_timeseries)
+  bind_rows(hydrology_timeseries) |>
+  mutate(DATE = as.Date(DATE))
 ```
 
 ```{r}
 sampling_times <- rsl_timeseries |>
-  mutate(year = year(as.Date(DATE))) |>
   group_by(MASSE_EAU_DCE, LIEU_LIBELLE, year) |>
   summarise()
 ```
@@ -118,6 +118,55 @@ sampling_times |>
     strip.text.y = element_text(size = 12, angle = 0),
     strip.placement = "outside"
   )
+```
+
+We can see different patterns :
+- Some stations are fully sampled, once every year from 2000 to 2026 : Sales-Leucate (N/S), La Palme, Bages (N/S), Ayrolle, Thau (E/W/Angle), Or (E/W), Prévost (E), Méjean (W), Ingril (N), Vic
+
+- Grec is missing one year in 2015
+
+- Among the corsican lagoons, Biguglia (N/S), Diana and Urbino are missing three years, in 2000, 2001 and 2005
+
+- Campignol and Gruissan start being sampled once every two years in 2015
+
+- Berre, Vaccarès and Palo are missing the first five years from 2000 to 2005
+
+- The other stations are missing more than six years of data
+
+## Stations with less than six years of data missing
+
+For now, we can keep the stations that are missing less than six years of data (at least 20 years sampled). We can also remove the data points before 2000.
+
+```{r}
+selected_stations <- sampling_times |>
+  group_by(LIEU_LIBELLE) |>
+  count() |>
+  filter(n >= 20) |>
+  pull(LIEU_LIBELLE)
+```
+
+```{r}
+filtered_timeseries <- rsl_timeseries |>
+  filter(DATE >= as.Date("2000-01-01") & LIEU_LIBELLE %in% selected_stations)
+```
+
+## Number of variables measured
+
+In total, there are `{r} length(unique(filtered_timeseries$PARAMETRE_CODE))` different variables in the dataset.
+
+```{r}
+filtered_timeseries |>
+  group_by(year = year(DATE), LIEU_LIBELLE, PARAMETRE_CODE) |>
+  summarise() |>
+  group_by(year, LIEU_LIBELLE) |>
+  count() |>
+  ggplot(aes(x = year, y = LIEU_LIBELLE, fill = n)) +
+  geom_tile() +
+  scale_x_continuous(expand = c(0, 0)) +
+  scale_y_discrete(expand = c(0, 0)) +
+  scale_fill_viridis_c() +
+  labs(fill = "Number of\nvariables measured") +
+  theme_light()
 ```
 
 # Session info
