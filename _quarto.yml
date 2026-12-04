@@ -1,2 +1,25 @@
 project:
   title: "PHYCLIMED-data-analysis"
+  output-dir: Output
+
+format:
+  html:
+    embed-resources: true
+    lightbox: true
+  gfm:
+    embed-resources: false
+    fig-format: png
+    fig-dpi: 72
+
+toc: true
+toc-location: right-body
+
+df-print: kable
+
+fig-width: 12
+fig-height: 10
+
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
