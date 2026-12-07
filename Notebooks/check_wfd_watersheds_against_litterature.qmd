@@ -1,0 +1,102 @@
+---
+title: Compare the surface of the watersheds between the Water Framework Directive and the litterature
+author: Lucien Bastin
+date: today
+---
+
+# Libraries and data
+
+## Libraries
+
+```{r}
+library(conflicted)
+library(dplyr)
+library(ggplot2)
+library(ggrepel)
+library(here)
+library(sf)
+library(units)
+```
+
+```{r}
+#| warning: true
+
+conflicted::conflict_scout()
+```
+
+```{r}
+conflicted::conflicts_prefer(dplyr::filter())
+```
+
+## Data
+
+```{r}
+wfd_watersheds <- read_sf(here("Data/Obtained/Watersheds/bvlocmdo_lagunes.shp"))
+```
+
+```{r}
+litterature_watersheds_surfaces <- read.csv(here(
+  "Data/Homemade/watersheds_surfaces_from_litterature.csv"
+))
+```
+
+```{r}
+lagoon_to_watershed <- read.csv(here("Data/Homemade/lagoon_to_watershed.csv"))
+```
+
+# Compare the surfaces
+
+```{r}
+wfd_watersheds_surfaces <- wfd_watersheds |>
+  mutate(surface_wfd = st_area(geometry))
+```
+
+```{r}
+all_surfaces <- litterature_watersheds_surfaces |>
+  mutate(surface = as_units(surface, "m^2")) |>
+  na.omit() |>
+  left_join(lagoon_to_watershed) |>
+  left_join(wfd_watersheds_surfaces, by = join_by(watershed_cmdo == cmdo)) |>
+  select(lagoon, surface, surface_wfd)
+```
+
+```{r}
+ggplot(all_surfaces, aes(x = surface, y = surface_wfd)) +
+  geom_point() +
+  geom_abline(slope = 1) +
+  geom_text_repel(aes(label = lagoon)) +
+  theme_light()
+```
+
+The Berre watershed is underestimated on the wfd data. This may be because Berre, Vaine and Bolmon are differentiated in this dataset. We can try to combine the thre watersheds under Berre.
+
+```{r}
+berre_watersheds_surfaces <- wfd_watersheds_surfaces |>
+  filter(cmdo %in% c("FRDT15a", "FRDT15b", "FRDT15c"))
+
+combined_berre_surface <- data.frame(
+  lagoon = "Berre_combined",
+  surface = 1700000000,
+  surface_wfd = sum(berre_watersheds_surfaces$surface_wfd)
+)
+```
+
+```{r}
+all_surfaces <- rbind(all_surfaces, combined_berre_surface)
+```
+
+```{r}
+ggplot(all_surfaces, aes(x = surface, y = surface_wfd)) +
+  geom_point() +
+  geom_abline(slope = 1) +
+  geom_text_repel(aes(label = lagoon)) +
+  theme_light()
+```
+
+# Session info
+
+```{r}
+sessionInfo()
+```
+
+Document rendered using Quarto version {{< version >}}.
